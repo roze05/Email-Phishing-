@@ -1,0 +1,86 @@
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+import warnings
+warnings.filterwarnings('ignore') # Ignore minor warnings for cleaner output
+
+def main():
+    print("Loading dataset...")
+    # Load the CSV data we generated
+    try:
+        df = pd.read_csv('dataset.csv')
+    except FileNotFoundError:
+        print("Error: dataset.csv not found.")
+        return
+        
+    print(f"Dataset loaded with {len(df)} emails.")
+    
+    # The text column contains our raw email content including URLs
+    # The label column is 1 for Phishing and 0 for Safe
+    X = df['text']
+    y = df['label']
+    
+    # Split the dataset into a training set and a testing set (70% train, 30% test)
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+    
+    # Initialize TF-IDF Vectorizer
+    # TF-IDF stands for Term Frequency-Inverse Document Frequency.
+    # It turns textual data into a numerical format that the ML model can understand,
+    # giving higher weight to important keywords and ignoring common stop words.
+    vectorizer = TfidfVectorizer(stop_words='english', lowercase=True)
+    
+    # Fit the vectorizer on the training data and transform it
+    X_train_tfidf = vectorizer.fit_transform(X_train)
+    
+    # Transform the test data using the already fitted vectorizer
+    X_test_tfidf = vectorizer.transform(X_test)
+    
+    # Initialize the Naive Bayes Classifier (Great for text classification)
+    model = MultinomialNB()
+    
+    print("\nTraining the model...")
+    model.fit(X_train_tfidf, y_train)
+    
+    print("Evaluating the model...")
+    # Predict on our test set
+    y_pred = model.predict(X_test_tfidf)
+    
+    # Calculate performance metrics
+    acc = accuracy_score(y_test, y_pred)
+    cm = confusion_matrix(y_test, y_pred)
+    
+    print("\n==================================")
+    print("      MODEL EVALUATION RESULTS")
+    print("==================================")
+    print(f"Accuracy: {acc * 100:.2f}%")
+    
+    print("\nConfusion Matrix:")
+    print("                   | Predicted Safe | Predicted Phishing |")
+    print(f"Actual Safe        | {cm[0][0]:<14} | {cm[0][1]:<18} |")
+    print(f"Actual Phishing    | {cm[1][0]:<14} | {cm[1][1]:<18} |")
+    
+    print("\nClassification Report:")
+    print(classification_report(y_test, y_pred, target_names=['Safe', 'Phishing']))
+    
+    # Interactive test with custom emails
+    print("\n==================================")
+    print("      TESTING CUSTOM EMAILS")
+    print("==================================")
+    test_emails = [
+        "URGENT: Your account has been breached! Reset password at http://fake-login-update.com",
+        "Hi John, here is the report for Q4. Let me know if you need any changes.",
+        "Congratulations! You won a $1000 gift card! Claim it here http://gift-card-scam.xyz"
+    ]
+    
+    test_tfidf = vectorizer.transform(test_emails)
+    predictions = model.predict(test_tfidf)
+    
+    for email, pred in zip(test_emails, predictions):
+        label = "⚠️ PHISHING" if pred == 1 else "✅ SAFE"
+        print(f"\nEmail: \"{email}\"")
+        print(f"Prediction: {label}")
+
+if __name__ == "__main__":
+    main()
